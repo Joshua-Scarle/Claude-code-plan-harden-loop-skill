@@ -1,7 +1,7 @@
 {
   "name": "plan-harden-loop",
   "version": "1.0.0",
-  "description": "Red-team a plan with an independent reviewer and iterate until nothing above low severity remains, before you implement it.",
+  "description": "Red-team a plan with an independent reviewer and iterate until no High or Critical issue remains, before you implement it.",
   "author": {
     "name": "Joshua Scarle",
     "url": "https://github.com/Joshua-Scarle"

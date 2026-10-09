@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "plan-harden-loop",
-      "description": "Red-team a plan with an independent reviewer and iterate until nothing above low severity remains, before you implement it.",
+      "description": "Red-team a plan with an independent reviewer and iterate until no High or Critical issue remains, before you implement it.",
       "source": "./",
       "category": "development",
       "homepage": "https://github.com/Joshua-Scarle/Claude-code-plan-harden-loop-skill"

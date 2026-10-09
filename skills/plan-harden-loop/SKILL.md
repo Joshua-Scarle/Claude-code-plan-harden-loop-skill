@@ -6,12 +6,12 @@ description: >
   you have just created or substantially revised an implementation, refactor, or
   multi-step plan and are about to execute or present it. Ground the plan, then
   drive repeated single hardening passes (the plan-harden skill) until
-  convergence — a pass finds nothing above low severity — anchored to the plan's
+  convergence — a pass leaves no High/Critical issue (severity defined by this skill's Severity rubric) — anchored to the plan's
   ## Ratified requirements. Each pass has the reviewing agent edit the plan
   directly (not the plan author), then runs a fresh adversarial subagent on the
   edited plan to catch edit regressions. FULL is the default: every plan runs
-  the full loop at a cap of 8 iterations, a rethink checkpoint every 2
-  iterations, and up to 2 extra low-issue cleanup passes. LIGHT is used only
+  the full loop at a cap of 8 iterations and a rethink checkpoint every 2
+  iterations. LIGHT is used only
   when the user specifically asks for it — one grounded red-team pass, no
   iteration record. A plan that merely looks routine does not qualify for LIGHT.
   Not for the validation loop that tests already-written code. Also invocable
@@ -86,7 +86,7 @@ the plan file (a mid-sentence mention waives nothing), and then:
   independent review.
 - **Skips** the bookkeeping: the `## Plan-harden loop` iteration record, the
   `## Ratified requirements` anchor, and the Step N reconciliation.
-- **Converges at that one pass** unless the pass turns up something above `low`,
+- **Converges at that one pass** unless the pass turns up a High/Critical issue,
   in which case fix it and re-run, or escalate to FULL if the finding shows the
   plan was not a light review after all.
 
@@ -106,8 +106,8 @@ Per pass (detail in **plan-harden**):
    cross-module contract, touches safety-critical logic, or was assembled from
    multiple design passes, also run a **second** fresh reviewer so the review is
    not a single channel.
-2. **The reviewing agent edits the plan directly** — resolve everything above `low`
-   in the plan file. When an independent reviewer subagent ran, **that same
+2. **The reviewing agent edits the plan directly** — resolve every Critical/High issue
+   in the plan file (mediums when cheap, per the Severity rubric's loop actions). When an independent reviewer subagent ran, **that same
    subagent** performs the edit. If it cannot edit, spawn a dedicated
    **plan-editor** subagent handed the findings and the ratified-requirements
    anchor.
@@ -127,46 +127,163 @@ Hand every editing agent that will modify the plan this warning **verbatim**:
 > requirements` block unchanged. Park any spec-touching deviation instead of
 > editing it in.
 
+## Severity rubric
+
+Every issue a reviewer reports is rated **Critical / High / Medium / Low** by the one
+decision tree below, and nothing else decides a level. Severity comes from what the issue
+does to the plan's requirements, not from how it feels. The block below is the reviewer
+contract.
+
+### Severity rubric block for reviewers (MANDATORY)
+
+Hand every reviewer — the advisor call, any fresh subagent, the post-edit verifier — this
+block **verbatim**, beside the anti-regression warning, and require each issue they report
+in this record format:
+
+> **Severity rubric.** Severity is derived from what the issue does to the plan's
+> requirements. The decision tree is the only place a level is decided; the loop-action table
+> only says what the loop does with a level; the rules only define terms the tree uses.
+> Record every issue as:
+> `[SEVERITY] <issue> — Affects: <comma-separated R# or objective, each marked (entire|partial), and/or implicit, or none> — Failure path: <actual|possible>: <input or state -> wrong outcome, citing the plan or code text for a possible one; state the effect on the plan>`
+> A pathless worry keeps its Affects value with Failure path `none (pathless)`; `n/a` only
+> when Affects is none. (`objective` = the single objective of an N/A or LIGHT plan.)
+>
+> **Decision tree** (the Affects field feeds it):
+> - **Q1.** If an implementer follows the plan literally and this stays unfixed, is a
+>   requirement left unmet — *actually*, or *possibly* with a stated plausible path (Rule 1)?
+>   - Yes -> Q2.
+>   - No (a pathless worry, or no requirement affected) -> **Medium** if a concrete
+>     improvement of behavior, correctness, efficiency, required docs (docs a project rule or
+>     wiki protocol demands that no R-item names), or a concrete hardening (including
+>     strengthening a weak criterion) can be named; else **Low**. A wording or format fix
+>     alone is not an improvement.
+> - **Q2.** Is it either (a) the plan's purpose requirement failing **entirely**, actually
+>   or possibly with a stated plausible path; or (b) **2+ distinct requirements actually
+>   left unmet**, where any requirement only partly unmet counts only if a user would reject
+>   the deliverable on it? (Rules 2-3)
+>   - Yes -> **Critical**.
+>   - No -> **High**. (This covers one requirement unmet, a purpose requirement only partly
+>     unmet, the implicit requirement on its own, and 2+ requirements failing only possibly.
+>     Every unmet requirement is therefore at least High.)
+>
+> **Rules** (definitions the tree uses; none decides a level on its own):
+> 1. **Terms.** *Actual* = the plan's own text, followed literally with no unstated
+>    condition, produces the failure. *Possible* = it fails only under a stated condition,
+>    given as a one-line *plausible* path (names a concrete input or state AND cites the plan
+>    or code text that produces it). *Pathless worry* = neither.
+> 2. **Requirements and purpose.** Requirements are the R-items, plus the **implicit
+>    requirement** ("don't break existing behavior or safety"), defined as exactly: data
+>    loss, a security hole, or something that reads or checks what the plan changes (a live
+>    consumer: code, a test, a hook or a documented contract) now failing or being bypassed,
+>    unless a ratified requirement calls for that change. Any other change to existing
+>    behavior affects no requirement (Q1 No). The **purpose requirement** is the top-ranked
+>    R-item if the user ranked them, otherwise the one stated as the plan's purpose or task
+>    statement; if unclear, ask the user rather than guess. A `RATIFIED-REQS: N/A` plan has
+>    one objective, which is its purpose. LIGHT plans have no R# block and are rated against
+>    the plan's stated objective. **Entirely** = the requirement's deliverable is unusable or
+>    absent everywhere it applies; if any usable part works, it is partial. For a possible
+>    failure, judge this under the path's stated condition.
+> 3. **Nesting and distinctness.** Requirements are *distinct* only if neither is part of
+>    the other. The "narrowest" rule applies to a parent and its child (an issue touching a
+>    requirement and a part of it counts once, as the part), not to siblings. *Sibling parts
+>    of one parent* that are only partly unmet are rated by the effect on the plan, which the
+>    reviewer states in the Failure path field so a second rater compares the stated effect
+>    rather than a count; "would reject" = the deliverable is unacceptable to its user on
+>    that part. Siblings each entirely unmet are distinct.
+> 4. **Acceptance criteria and verification steps.** One that cannot verify the requirement
+>    it covers is treated as a possible failure of that requirement (Q1, "Affects: R# via
+>    acceptance criterion <n>"), and like any possible failure it still needs a Rule 1 path;
+>    naming the input the criterion would miss is that path, and without one it is a pathless
+>    worry. One that is merely weak but still catches the requirement affects no requirement
+>    (Q1 No). It adds nothing to the 2+ count by itself.
+> 5. When two reviewers rate the same issue differently, re-run the tree on the Failure path
+>    text, naming the judgment in dispute; if they still differ, record the higher rating. A
+>    post-edit verifier may change a rating only by quoting a tree branch.
+
+### Loop actions
+
+| Level | What the loop does |
+|---|---|
+| Critical | Must fix. |
+| High | Must fix. |
+| Medium | Fix in the current pass's edit step when cheap (a one-line or one-section edit with no cross-file effect); otherwise record `accepted medium`. A medium is checked by that pass's verification step and never causes an extra pass by itself. |
+| Low | Record only; leave alone unless the editor is already on that line. |
+
+There are no low-cleanup passes. The default tolerance is "below High"; a user override
+"tolerance LOW" means also fix every medium.
+
+### Worked examples
+
+Plan: add CSV export to a report page. Requirements: R1 (purpose) users can download the
+report as CSV; R2 the CSV has every on-screen column; R3 10,000 rows export in under 5
+seconds; R4 the CSV opens correctly in Excel.
+
+1. The download handler is never wired to the export button, so no CSV can be downloaded.
+   Actual, R1 entire -> Q1 yes, Q2(a) yes -> **Critical**.
+2. No UTF-8 BOM (accents garbled in Excel, R4) and the plan's own benchmark shows 60 s for
+   10,000 rows (R3). Two distinct requirements actually unmet -> Q2(b) yes -> **Critical**.
+3. The column list omits one on-screen column; the download works. R2 partial, one
+   requirement -> Q2 no -> **High**.
+4. The export works for small months but the plan's loop stops at 1,000 rows. R1 partly
+   unmet (usable part works) -> Q2(a) needs "entirely" -> **High**.
+5. A parent requirement "export in CSV and TSV" has a part "TSV quoting"; only the quoting
+   is wrong. Parent and part count once, as the part -> **High**.
+6. A plan step overwrites the user's previously saved export with no prompt. Actual data
+   loss, implicit requirement alone -> Q2 no -> **High**.
+7. The acceptance criterion for R3 is "export feels fast"; a 30-second export would pass it.
+   Cannot verify R3, input named (Rule 4) -> possible failure -> Q2 no -> **High**.
+8. The plan builds the CSV by string concatenation; the reviewer worries it may be slow but
+   shows no input or plan text. Pathless worry, a csv writer is a nameable improvement ->
+   Q1 no -> **Medium**.
+9. A code comment in the plan has a typo. Wording only, nothing nameable -> Q1 no ->
+   **Low**.
+10. The plan opens the download with `window.open` (step 4), which default pop-up blockers
+    block, and the plan targets "all current browsers": R1 fails for every user of those
+    browsers. Possible, judged under that condition R1 is entire -> Q2(a) yes ->
+    **Critical**.
+11. R2 is partly unmet (a decorative column is missing; a user would not reject the file)
+    and R3 is partly unmet (a 12 s export on large months; a user would reject it). Only R3
+    counts toward 2+, so one requirement -> **High**; had the user rejected both, Q2(b)
+    would give **Critical**.
+12. The plan deletes a helper that `pdf_export.py` imports (implicit requirement, actual)
+    and omits an on-screen column (R2). Two distinct requirements actually unmet -> Q2(b)
+    yes -> **Critical**.
+
 ## The loop
 
-Default params (all per-task overridable by the user): **cap = 8**, above-`low`
-tolerance, **low-cleanup = 2**, **rethink at iterations 2, 4, 6, 8**. This cap
-of 8 is for the plan. A separate loop that tests written code is a different
-procedure and is not this skill. One loop with an explicit `cleanup_remaining`
-counter and a **re-classify after every pass** step, so an edit or cleanup fix
-that introduces a new above-`low` issue cannot slip through the convergence gate:
+Default params (all per-task overridable by the user): **cap = 8**, tolerance
+"below High" (the user override "tolerance LOW" also fixes mediums), **rethink at
+iterations 2, 4, 6, 8**. This cap of 8 is for the plan. A separate loop that tests
+written code is a different procedure and is not this skill. One loop with a
+**re-classify after every pass** step, so an edit that introduces a new
+Critical/High issue cannot slip through the convergence gate:
 
 ```
-cleanup_remaining = null           # null = low-cleanup not yet entered
 for i in 1..cap:
-  run plan-harden pass i           # red-team -> triage -> reviewer edits plan
-                                   # -> fresh adversarial verify -> triage -> record
+  run plan-harden pass i           # red-team -> triage (Severity rubric) -> reviewer
+                                   # edits plan -> fresh adversarial verify -> triage -> record
   record Iteration i               # via plan-harden, + priority-fidelity verdict
   if i in {2,4,6,8}: RETHINK       # see below; record the Rethink line
   RE-CLASSIFY all remaining issues, INCLUDING any from post-edit verification
   or introduced by this pass's edits:
-    if any issue ABOVE low remains:
-        cleanup_remaining = null    # a regression/new above-low cancels cleanup
+    if any Critical/High issue remains:
         continue                    # back to main hardening
-    else:                           # nothing above low
+    else:                           # no High/Critical left
         # an early converged-exit must NOT fire while a parked anchor deviation or
         # a rethink 'better-option' is awaiting user sign-off — route those first.
         if parked_deviation_pending or better_option_pending:
             convergence = 'raised to user'; break
-        if cleanup_remaining == null: cleanup_remaining = 2   # enter low-cleanup
-        if no low issues remain:      converged; break
-        if cleanup_remaining == 0:    converged (accept residual lows); break
-        cleanup_remaining -= 1; continue
+        converged; break            # mediums were fixed when cheap or recorded
+                                    # `accepted medium`; lows are only recorded
 # cap reached without an early exit — mandatory user halt (never auto-ship):
 convergence = 'raised to user — cap hit at iteration <cap>'
 STOP: ask the user what to do (see Cap hit below). Do NOT present the plan as
-final, or execute it, until they choose — even if re-classification shows only
-residual low issues and nothing above low.
+final, or execute it, until they choose.
 ```
 
-`no issues above low` is emitted ONLY when a *re-classified* pass confirms nothing
-above `low` — never merely because the cleanup budget ran out. Rethink fires even
-during low-cleanup.
+`no issues above medium` (literally: no High/Critical left) is emitted ONLY when a
+*re-classified* pass confirms no Critical/High issue remains — never merely because
+the cap ran out.
 
 ## Rethink checkpoint (iterations 2, 4, 6, 8)
 
@@ -204,26 +321,23 @@ it.
 ## Cap hit — mandatory halt (do not move on)
 
 When the iteration **cap** is reached **without** an early converged exit (the
-loop exhausted all `cap` passes), **stop** and **ask the user what to do**. This
-applies **even when** the last re-classification finds nothing above `low` —
-residual `low` issues at cap are not silently accepted, and the plan is not
-treated as done.
+loop exhausted all `cap` passes), **stop** and **ask the user what to do**. The
+plan is not treated as done.
 
 Until the user answers:
 
 - Do not present the plan as final or begin execution.
 - Record convergence as **`raised to user — cap hit at iteration <n>`** (include
-  a one-line summary of any above-`low` issues still open and any residual `low`s
-  you would otherwise have accepted).
+  a one-line summary of any Critical/High issues still open and any accepted
+  mediums).
 
 When you ask, give each option what / pros / cons. Mark **(Recommended)** on
-continue hardening only if above-`low` issues remain — otherwise recommend
+continue hardening only if Critical/High issues remain — otherwise recommend
 explicitly on accept versus change approach. Typical menu:
 
 1. **Continue hardening** — user raises the cap (or resets tolerance); resume the loop.
-2. **Accept current plan** — user explicitly accepts residual issues (including lows);
-   only then may convergence become `no issues above low` (note accepted residual lows)
-   and you may exit or execute.
+2. **Accept current plan** — user explicitly accepts the residual issues; record
+   `raised to user — user accepted: <list>`, then you may exit or execute.
 3. **Change approach** — user directs a substantive replan; invalidate prior review
    and loop again from Step 0 as needed.
 
@@ -239,10 +353,10 @@ Silence is not a choice. Wait for a real answer.
 
 ## Exit
 
-- **Converge** when a re-classified pass finds nothing above `low` and no
+- **Converge** when a re-classified pass leaves no Critical/High issue and no
   escalation is pending.
 - **Cap = 8.** If the cap is hit without an early converged exit, do not keep
-  hardening silently, do not auto-accept residual lows, and do not ship — **halt
+  hardening silently, do not auto-accept residual Critical/High issues, and do not ship — **halt
   and ask the user** (continue with a raised cap / accept the current plan /
   change approach). The user may override cap or tolerance per task.
 

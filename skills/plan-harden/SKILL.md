@@ -17,7 +17,7 @@ description: >
 # plan-harden — one hardening pass
 
 You are running **exactly one** red-team/harden pass over a plan file. The
-iterative loop (cap, rethink checkpoints, convergence, low-issue cleanup) is the
+iterative loop (cap, rethink checkpoints, convergence) is the
 **plan-harden-loop** skill's job — do not re-implement it here. When invoked by
 that loop you are told the current **iteration number** and handed the plan's
 **ratified-requirements anchor**. When invoked directly via `/plan-harden` you
@@ -52,7 +52,11 @@ are iteration 1 of a standalone pass.
      or false each; quote the disproving line if false") is the cheap routine
      check.
 
-3. **Triage every issue by severity** — `low` / `medium` / `high` / `critical`.
+3. **Triage every issue by severity** — `low` / `medium` / `high` / `critical` — using the
+   **Severity rubric** in plan-harden-loop (the decision tree there is the only place a level
+   is decided). Hand every reviewer from steps 2 and 5 the rubric's *reviewer block*
+   **verbatim** and require each issue in its record format (`Affects` + `Failure path`);
+   a reviewer finding without them is re-asked, not guessed at.
 
 4. **The reviewing agent edits the plan directly** — not the original plan author.
    The agent that understood the findings applies fixes in the plan file:
@@ -65,8 +69,8 @@ are iteration 1 of a standalone pass.
      or unrelated "improvements"; prefer the **smallest change** per finding;
      every unnecessary edit risks new problems; preserve `## Ratified requirements`
      unchanged.
-   - Resolve everything above `low` (record any `low`s left for the loop's cleanup
-     phase).
+   - Resolve every **Critical/High** issue; fix **mediums** when cheap, per the rubric's loop
+     actions (otherwise record `accepted medium`); leave **lows** alone and only record them.
    - **A ratified-requirement deviation is parked, never absorbed.** If a
      reviewer proposes anything that would deviate from the anchor — re-rank,
      change what is primary, or add, drop, or re-emphasize a recorded
@@ -100,7 +104,7 @@ are iteration 1 of a standalone pass.
      verification.
    - A **priority-fidelity verdict** line: whether the ratified items are still
      honored and ranked, naming anything that deviates.
-   - The loop owns the **convergence line** (`no issues above low` or
+   - The loop owns the **convergence line** (`no issues above medium` or
      `raised to user`) and the rethink line — emit those only if you are also
      acting as the loop. A bare `/plan-harden` pass records its findings and
      stops.
@@ -117,7 +121,7 @@ Emit these exact strings so a later reader, or a local check, can find them:
 | `## Plan-harden loop` | loop-record heading |
 | `**Iteration <n>:**` (Iteration, space, digit) | iteration entry |
 | one real red-team per claimed `**Iteration <n>**` | iteration honesty |
-| `no issues above low` **or** `raised to user` | convergence line |
+| `no issues above medium` **or** `raised to user` | convergence line |
 | `## Requirements reconciliation` | final reconciliation |
 | escapes: `GROUNDING: N/A` · `PLAN-HARDEN: N/A` · `RATIFIED-REQS: N/A` | skip the matching check |
 | `PLAN-HARDEN: LIGHT (<reason>)` | user-requested light tier: waives the loop record and the ratified pair, but **not** the red-team pass and **not** grounding |
