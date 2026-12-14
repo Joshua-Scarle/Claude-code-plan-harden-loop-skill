@@ -56,7 +56,13 @@ are iteration 1 of a standalone pass.
    **Severity rubric** in plan-harden-loop (the decision tree there is the only place a level
    is decided). Hand every reviewer from steps 2 and 5 the rubric's *reviewer block*
    **verbatim** and require each issue in its record format (`Affects` + `Failure path`);
-   a reviewer finding without them is re-asked, not guessed at.
+   a reviewer finding without them is re-asked, not guessed at. The tree's Q3 (materiality
+   and downstream catch) can lower a High to Medium (`caught by: <test>: <quoted
+   input/assertion>`, deterministic tests only) or to Low (`deferred (materiality):
+   <cited reason>`), within Rule 6's limits: security holes, actual data loss, a criterion
+   that cannot discriminate, an actual failure that forces rework, and ratified drift
+   (the plan's text contradicts or omits a ratified requirement) always stay must-fix; a
+   `caught by` test must run before any run output the issue affects is produced.
 
 4. **The reviewing agent edits the plan directly** — not the original plan author.
    The agent that understood the findings applies fixes in the plan file:
@@ -69,8 +75,11 @@ are iteration 1 of a standalone pass.
      or unrelated "improvements"; prefer the **smallest change** per finding;
      every unnecessary edit risks new problems; preserve `## Ratified requirements`
      unchanged.
-   - Resolve every **Critical/High** issue; fix **mediums** when cheap, per the rubric's loop
-     actions (otherwise record `accepted medium`); leave **lows** alone and only record them.
+   - Resolve every **Critical/High** issue (for a non-protected implementation-detail High,
+     i.e. a fix confined to that task that changes no interface, no ratified behavior and no
+     run output, a failing-first test added to the affected task counts as the fix); fix
+     **mediums** when cheap, per the rubric's loop actions (otherwise record `accepted medium`);
+     leave **lows**, including `deferred (materiality)` items, alone and only record them.
    - **A ratified-requirement deviation is parked, never absorbed.** If a
      reviewer proposes anything that would deviate from the anchor — re-rank,
      change what is primary, or add, drop, or re-emphasize a recorded
@@ -86,8 +95,11 @@ are iteration 1 of a standalone pass.
    dependencies and consumers, failure modes, priority-fidelity drift, and —
    especially — **regressions or new issues introduced by the edit**. Triage its
    findings by severity. Do **not** have the step-4 editor fix these in the same
-   pass — they feed the loop's re-classify and the next iteration if still above
-   `low`.
+   pass — they feed the loop's re-classify and the next iteration if still
+   Critical/High. From iteration 3 on, a late *possible* High the edit did not
+   cause stops blocking only if Q3 lowers it (recorded `Medium (late)` or
+   `deferred (materiality)`); the verifier also re-checks every `caught by`
+   target and may contest deferrals (plan-harden-loop, "Post-edit verifier scope").
 
 6. **Record this iteration in the plan file** under a `## Plan-harden loop`
    section, appending an entry for this pass. **Emit the locked vocabulary

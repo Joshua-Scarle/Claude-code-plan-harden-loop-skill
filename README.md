@@ -22,9 +22,9 @@ In Claude Code:
 
 1. Writes down your stated goals as `## Ratified requirements` and grounds load-bearing claims in the code.
 2. Sends the plan to a reviewer subagent that did not write it.
-3. That reviewer edits the plan to fix every Critical and High issue, and cheap Medium ones. A fresh reviewer then checks the edit for regressions.
-4. Repeats, up to 8 passes, with a step-back at passes 2, 4, 6, and 8. A better approach is shown to you. It is not swapped in silently.
-5. Stops when a pass leaves no High or Critical issue, or when the cap is hit. A cap hit waits for you. It does not ship the plan.
+3. That reviewer edits the plan to fix every blocking Critical and High issue (non-protected Highs that are unlikely in practice or already caught by a planned deterministic test can be lowered and recorded under the rubric's Q3), plus cheap Medium ones. A fresh reviewer then checks the edit for regressions.
+4. Repeats, up to 8 passes, with a step-back at passes 2, 4, 6, and 8 — or early if the same task churns across two consecutive passes. A better approach is shown to you. It is not swapped in silently.
+5. Stops when a pass leaves no blocking High or Critical issue (listing any materiality deferrals or non-blocking late findings in the convergence note), or when the cap is hit. A cap hit waits for you. It does not ship the plan.
 
 A light pass (one review, less bookkeeping) runs only when you explicitly ask for it.
 

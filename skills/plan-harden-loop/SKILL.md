@@ -132,13 +132,14 @@ Hand every editing agent that will modify the plan this warning **verbatim**:
 Every issue a reviewer reports is rated **Critical / High / Medium / Low** by the one
 decision tree below, and nothing else decides a level. Severity comes from what the issue
 does to the plan's requirements, not from how it feels. The block below is the reviewer
-contract.
+contract. **High means "must fix before executing", not "catastrophic"**: most Highs are
+ordinary bugs, and a count of Highs is not a measure of danger.
 
 ### Severity rubric block for reviewers (MANDATORY)
 
-Hand every reviewer — the advisor call, any fresh subagent, the post-edit verifier — this
-block **verbatim**, beside the anti-regression warning, and require each issue they report
-in this record format:
+Hand every reviewer — the initial reviewer, any second fresh reviewer, the post-edit
+verifier — this block **verbatim**, beside the anti-regression warning, and require each
+issue they report in this record format:
 
 > **Severity rubric.** Severity is derived from what the issue does to the plan's
 > requirements. The decision tree is the only place a level is decided; the loop-action table
@@ -147,6 +148,8 @@ in this record format:
 > `[SEVERITY] <issue> — Affects: <comma-separated R# or objective, each marked (entire|partial), and/or implicit, or none> — Failure path: <actual|possible>: <input or state -> wrong outcome, citing the plan or code text for a possible one; state the effect on the plan>`
 > A pathless worry keeps its Affects value with Failure path `none (pathless)`; `n/a` only
 > when Affects is none. (`objective` = the single objective of an N/A or LIGHT plan.)
+> An issue Q3 lowered also ends with `— Q3: deferred (materiality): <one-line reason>` or
+> `— Q3: caught by: <test>: <quoted input/assertion>`. "High" means must-fix, not catastrophic.
 >
 > **Decision tree** (the Affects field feeds it):
 > - **Q1.** If an implementer follows the plan literally and this stays unfixed, is a
@@ -154,7 +157,7 @@ in this record format:
 >   - Yes -> Q2.
 >   - No (a pathless worry, or no requirement affected) -> **Medium** if a concrete
 >     improvement of behavior, correctness, efficiency, required docs (docs a project rule or
->     wiki protocol demands that no R-item names), or a concrete hardening (including
+>     documentation protocol demands that no R-item names), or a concrete hardening (including
 >     strengthening a weak criterion) can be named; else **Low**. A wording or format fix
 >     alone is not an improvement.
 > - **Q2.** Is it either (a) the plan's purpose requirement failing **entirely**, actually
@@ -162,9 +165,25 @@ in this record format:
 >   left unmet**, where any requirement only partly unmet counts only if a user would reject
 >   the deliverable on it? (Rules 2-3)
 >   - Yes -> **Critical**.
->   - No -> **High**. (This covers one requirement unmet, a purpose requirement only partly
->     unmet, the implicit requirement on its own, and 2+ requirements failing only possibly.
->     Every unmet requirement is therefore at least High.)
+>   - No -> **High**, then Q3. (This covers one requirement unmet, a purpose requirement only
+>     partly unmet, the implicit requirement on its own, and 2+ requirements failing only
+>     possibly. Every unmet requirement is therefore at least High before Q3.)
+> - **Q3. Materiality and downstream catch** (a High only; a Critical is never lowered).
+>   Rule 6 limits which branch, if any, may lower a finding; within those limits:
+>   - (a) **Materiality.** The Failure path is *possible* (not actual); a one-line reason
+>     its condition is unlikely in the plan's real use, citing plan or code text or data, is
+>     given; and if it did come true the planned work would still be worth doing and no
+>     executed task or run output (review rounds, data runs, records marked approved or
+>     reviewed) would need redoing -> **Low**, recorded `deferred (materiality): <reason>`.
+>     Not fixed; does not block convergence. A reviewer or the main thread may apply it; the
+>     next post-edit verifier may contest it, and a contested deferral goes to Rule 5.
+>   - (b) **Downstream catch.** The finding names a deterministic test or check *already in
+>     the plan* (not a review step) and quotes that test's specified input or assertion that
+>     covers the Failure path; it runs before ship and before any run output the issue affects
+>     is produced, and fixing it then redoes no other task or run output -> **Medium**, recorded `caught by: <test>: <quoted input/assertion>`.
+>     The post-edit verifier re-confirms every `caught by` target is still in the plan; if
+>     one was removed, the finding returns to its pre-Q3 level.
+>   - Neither -> stays **High**.
 >
 > **Rules** (definitions the tree uses; none decides a level on its own):
 > 1. **Terms.** *Actual* = the plan's own text, followed literally with no unstated
@@ -197,17 +216,29 @@ in this record format:
 >    worry. One that is merely weak but still catches the requirement affects no requirement
 >    (Q1 No). It adds nothing to the 2+ count by itself.
 > 5. When two reviewers rate the same issue differently, re-run the tree on the Failure path
->    text, naming the judgment in dispute; if they still differ, record the higher rating. A
->    post-edit verifier may change a rating only by quoting a tree branch.
+>    text, naming the judgment in dispute. If they still differ, the higher rating stands only
+>    if its rater quotes plan or code text, or names a concrete input, that the lower rater's
+>    reasoning does not answer. Otherwise the main thread may keep the higher rating or send
+>    the dispute to a fresh independent reviewer, whose ruling stands; the main thread
+>    never lowers a rating on its own. A post-edit verifier may change a rating only by
+>    quoting a tree branch.
+> 6. **Protected findings.** Neither Q3 branch lowers: *ratified drift* (the plan's own text
+>    contradicts or omits a ratified requirement, including "no task delivers it"; a test
+>    written to the plan's spec would encode the drift, so no test can be its catcher); a
+>    security hole; *actual* data loss; a Rule 4 acceptance criterion or verification step
+>    that cannot discriminate (a criterion cannot be its own catcher); an *actual* failure
+>    that would make the planned work pointless or force executed tasks or run output to be
+>    redone. Any other failure path of a ratified requirement may be lowered by Q3 as
+>    usual. *Possible* data loss may be lowered only by Q3(b), never Q3(a).
 
 ### Loop actions
 
 | Level | What the loop does |
 |---|---|
 | Critical | Must fix. |
-| High | Must fix. |
+| High | Must fix. For a non-protected (Rule 6) implementation-detail High (its fix is confined to that task and changes no interface, no ratified behavior and no run output), adding a failing-first test to the affected task, one that fails on the Failure path's input, counts as the fix; prefer that to redesigning in the plan. |
 | Medium | Fix in the current pass's edit step when cheap (a one-line or one-section edit with no cross-file effect); otherwise record `accepted medium`. A medium is checked by that pass's verification step and never causes an extra pass by itself. |
-| Low | Record only; leave alone unless the editor is already on that line. |
+| Low | Record only; leave alone unless the editor is already on that line. A `deferred (materiality)` item is a Low: never fixed by the loop, listed with its reason in the convergence note. |
 
 There are no low-cleanup passes. The default tolerance is "below High"; a user override
 "tolerance LOW" means also fix every medium.
@@ -248,6 +279,21 @@ seconds; R4 the CSV opens correctly in Excel.
 12. The plan deletes a helper that `pdf_export.py` imports (implicit requirement, actual)
     and omits an on-screen column (R2). Two distinct requirements actually unmet -> Q2(b)
     yes -> **Critical**.
+13. The reviewer notes the CSV breaks if a column header contains a newline; headers are
+    fixed constants in the plan's step 2. Possible, condition unlikely, and if hit the
+    quoting fix redoes no task -> High at Q2, Q3(a) -> **Low**, `deferred (materiality):
+    headers are fixed constants`.
+14. Step 3 renames `rows_to_csv` but `tests/test_report_api.py` still imports the old name
+    (implicit requirement, actual consumer breakage), and Task 3's planned check
+    "`pytest tests/` passes" runs that file. Not protected; a deterministic planned check
+    fails on it before ship; the fix is local -> Q3(b) -> **Medium**, `caught by: Task 3
+    check: "pytest tests/ passes" (collects tests/test_report_api.py)`. An R2 bug the same
+    way (the formatter drops trailing empty cells, and Task 3's planned test feeds a fixture
+    with empty trailing cells) is also **Medium**; R2 left out of every task is ratified
+    drift and stays **High** (Rule 6).
+15. Example 7's "export feels fast" criterion, where the reviewer adds "execution review
+    will notice slowness". A Rule 4 finding is protected (Rule 6): the criterion cannot be
+    its own catcher -> stays **High**. Example 6 (data loss) likewise stays **High**.
 
 ## The loop
 
@@ -264,9 +310,11 @@ for i in 1..cap:
                                    # edits plan -> fresh adversarial verify -> triage -> record
   record Iteration i               # via plan-harden, + priority-fidelity verdict
   if i in {2,4,6,8}: RETHINK       # see below; record the Rethink line
+  if churn (same task, new High in 2 consecutive passes): CHURN RETHINK  # see below
   RE-CLASSIFY all remaining issues, INCLUDING any from post-edit verification
-  or introduced by this pass's edits:
-    if any Critical/High issue remains:
+  or introduced by this pass's edits (from i = 3, verifier findings block only
+  within the verifier scope below):
+    if any blocking Critical/High issue remains:
         continue                    # back to main hardening
     else:                           # no High/Critical left
         # an early converged-exit must NOT fire while a parked anchor deviation or
@@ -281,9 +329,18 @@ STOP: ask the user what to do (see Cap hit below). Do NOT present the plan as
 final, or execute it, until they choose.
 ```
 
-`no issues above medium` (literally: no High/Critical left) is emitted ONLY when a
-*re-classified* pass confirms no Critical/High issue remains — never merely because
-the cap ran out.
+`no issues above medium` (literally: no blocking High/Critical left) is emitted ONLY when a
+*re-classified* pass confirms no blocking Critical/High issue remains — never merely because
+the cap ran out. Follow it on the same line with any `deferred (materiality)` items and any
+non-blocking late findings (below), e.g. `no issues above medium (deferred: D1, D2; Medium (late): V3 — <one line>)`.
+
+**Post-edit verifier scope from iteration 3 on.** A verifier finding blocks convergence
+if it is (i) a regression this pass's edit caused (cite the edited text), (ii) an *actual*
+High, (iii) a Critical or a protected High (Rule 6), or (iv) a *possible* High that neither
+Q3(a) nor Q3(b) lowers. A late possible High that Q3 does lower is recorded as
+`Medium (late)` or `deferred (materiality)` in the convergence note and does not force
+another pass. The verifier also re-checks every `caught by` target and may contest any
+deferral (Rule 5). Passes 1 and 2 keep full verifier scope.
 
 ## Rethink checkpoint (iterations 2, 4, 6, 8)
 
@@ -299,6 +356,17 @@ approaches.** At the end of an even iteration:
     better option is a user decision, exactly like a spec deviation.
 - Record a line: `Rethink @ iter <n>: confirmed-best` or
   `Rethink @ iter <n>: better-option — <what>`.
+
+**Churn rethink (any iteration).** If two consecutive passes each raise a new High in the
+same task or mechanism (typically a design against an adversary: quorum, canaries,
+anti-gaming), stop fixing that task pass by pass and rethink it now. Conclude one of:
+- *probe-first*: replace the detailed design with a cheap probe step and a decision
+  point after it;
+- *tests-first*: turn the task's open non-protected implementation-detail Highs into
+  failing-first tests in that task (a fix, per the loop actions);
+- *better-option*: surface it to the user, as above.
+Protected findings (Rule 6) are never waived by this; they stay must-fix or go to the
+user. Record `Rethink @ iter <n>: churn — <task>: <conclusion>`.
 
 ## Park, never absorb
 
@@ -328,8 +396,8 @@ Until the user answers:
 
 - Do not present the plan as final or begin execution.
 - Record convergence as **`raised to user — cap hit at iteration <n>`** (include
-  a one-line summary of any Critical/High issues still open and any accepted
-  mediums).
+  a one-line summary of any Critical/High issues still open, any accepted
+  mediums and any `deferred (materiality)` items).
 
 When you ask, give each option what / pros / cons. Mark **(Recommended)** on
 continue hardening only if Critical/High issues remain — otherwise recommend
@@ -353,7 +421,7 @@ Silence is not a choice. Wait for a real answer.
 
 ## Exit
 
-- **Converge** when a re-classified pass leaves no Critical/High issue and no
+- **Converge** when a re-classified pass leaves no blocking Critical/High issue and no
   escalation is pending.
 - **Cap = 8.** If the cap is hit without an early converged exit, do not keep
   hardening silently, do not auto-accept residual Critical/High issues, and do not ship — **halt
